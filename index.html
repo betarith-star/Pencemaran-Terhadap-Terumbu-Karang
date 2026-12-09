@@ -127,10 +127,11 @@
                 <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-700 space-y-1.5 text-xs transition-colors duration-300" id="legendCard">
                     <p class="font-bold text-xs uppercase tracking-wider mb-1" id="legendTitle" style="color: #22d6f1;"><i class="fa-solid fa-map-pin mr-1"></i> Legenda Warna Titik Peta:</p>
                     <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                        <div class="flex items-center space-x-2"><span class="w-3 h-3 rounded-full inline-block bg-emerald-500 border border-white/40"></span><span>Memenuhi Baku Mutu</span></div>
-                        <div class="flex items-center space-x-2"><span class="w-3 h-3 rounded-full inline-block bg-yellow-400 border border-white/40"></span><span>Cemar Ringan</span></div>
-                        <div class="flex items-center space-x-2"><span class="w-3 h-3 rounded-full inline-block bg-orange-500 border border-white/40"></span><span>Cemar Sedang</span></div>
-                        <div class="flex items-center space-x-2"><span class="w-3 h-3 rounded-full inline-block bg-red-500 border border-white/40"></span><span>Cemar Berat</span></div>
+                        <div class="flex items-center space-x-2"><span class="w-3 h-3 rounded-full inline-block bg-emerald-500 border border-white/40"></span><span>Tidak Tercemar</span></div>
+                        <div class="flex items-center space-x-2"><span class="w-3 h-3 rounded-full inline-block bg-yellow-400 border border-white/40"></span><span>Tercemar Ringan</span></div>
+                        <div class="flex items-center space-x-2"><span class="w-3 h-3 rounded-full inline-block bg-orange-500 border border-white/40"></span><span>Tercemar Sedang</span></div>
+                        <div class="flex items-center space-x-2"><span class="w-3 h-3 rounded-full inline-block bg-red-500 border border-white/40"></span><span>Tercemar Berat</span></div>
+                        <div class="flex items-center space-x-2 col-span-2"><span class="w-3 h-3 rounded-full inline-block bg-slate-500 border border-white/40"></span><span>Tidak Diketahui (DIV / Kosong)</span></div>
                     </div>
                 </div>
                 <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-700 space-y-1.5 text-xs transition-colors duration-300" id="infoCard">
@@ -171,24 +172,47 @@
             return String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         }
 
+        // Normalisasi status baku mutu: nilai error DIV / kosong jadi "Tidak Diketahui"
+        function normalizeStatus(raw) {
+            const s = String(raw || '').trim();
+            const upper = s.toUpperCase();
+            if (
+                !s ||
+                s === '-' ||
+                upper.includes('DIV') ||
+                upper.includes('#N/A') ||
+                upper.includes('#VALUE') ||
+                upper.includes('#REF') ||
+                upper.includes('TIDAK DIKETAHUI')
+            ) {
+                return 'Tidak Diketahui';
+            }
+            if (upper.includes('TIDAK TERCEMAR') || upper.includes('MEMENUHI')) return 'Tidak tercemar';
+            if (upper.includes('RINGAN')) return 'Tercemar ringan';
+            if (upper.includes('SEDANG')) return 'Tercemar sedang';
+            if (upper.includes('BERAT')) return 'Tercemar berat';
+            return s;
+        }
+
         function getStatusStyle(status) {
-            let clean = String(status || '').trim().toUpperCase();
-            if (clean.includes('MEMENUHI') || clean.includes('BAIK') || clean.includes('KELAS A')) {
+            const norm = normalizeStatus(status);
+            const upper = norm.toUpperCase();
+            if (upper.includes('TIDAK TERCEMAR') || upper.includes('MEMENUHI')) {
                 return { fill: '#10b981', border: '#047857', badgeClass: isDarkMode ? 'text-emerald-400 font-bold' : 'text-emerald-700 font-bold' };
-            } else if (clean.includes('RINGAN') || clean.includes('KELAS B')) {
+            } else if (upper.includes('RINGAN')) {
                 return { fill: '#facc15', border: '#a16207', badgeClass: isDarkMode ? 'text-yellow-300 font-bold' : 'text-yellow-700 font-bold' };
-            } else if (clean.includes('SEDANG') || clean.includes('KELAS C')) {
+            } else if (upper.includes('SEDANG')) {
                 return { fill: '#f97316', border: '#c2410c', badgeClass: isDarkMode ? 'text-orange-400 font-bold' : 'text-orange-700 font-bold' };
-            } else if (clean.includes('BERAT') || clean.includes('KELAS D')) {
+            } else if (upper.includes('BERAT')) {
                 return { fill: '#ef4444', border: '#b91c1c', badgeClass: isDarkMode ? 'text-red-400 font-bold' : 'text-red-600 font-bold' };
             }
-            return { fill: '#06b6d4', border: '#0e7490', badgeClass: isDarkMode ? 'text-cyan-400 font-semibold' : 'text-cyan-700 font-semibold' };
+            return { fill: '#64748b', border: '#334155', badgeClass: isDarkMode ? 'text-slate-400 font-semibold' : 'text-slate-600 font-semibold' };
         }
 
         function formatStatusBadge(status) {
-            if (!status || status === '-') return '-';
-            const style = getStatusStyle(status);
-            return `<span class="${style.badgeClass}">${status}</span>`;
+            const norm = normalizeStatus(status);
+            const style = getStatusStyle(norm);
+            return `<span class="${style.badgeClass}">${norm}</span>`;
         }
 
         function parseCoord(val) {
@@ -230,384 +254,4 @@
             const periodeBox = document.getElementById('periodeBox');
             const periodeSelect = document.getElementById('periodeSelect');
             const statusSelect = document.getElementById('statusSelect');
-            const searchInput = document.getElementById('searchInput');
-
-            const activeColor = isDarkMode ? '#22d6f1' : '#3188a1';
-
-            ['headerTitleText', 'loadStatus', 'themeBtn', 'provSelect', 'periodeSelect', 'statusSelect', 'tableTitle', 'tableCount', 'prevBtn', 'nextBtn', 'asideTitle', 'legendTitle', 'infoTitle', 'tableHeadTr'].forEach(id => {
-                document.getElementById(id).style.color = activeColor;
-            });
-
-            if (isDarkMode) {
-                htmlRoot.classList.add('dark');
-                mainBody.className = "bg-slate-950 text-slate-100 flex flex-col h-screen overflow-hidden transition-colors duration-300";
-                topHeader.className = "bg-slate-900 text-slate-100 border-b border-slate-800 h-14 flex items-center justify-between px-6 z-20 shrink-0 transition-colors duration-300";
-                themeBtn.className = "bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition shadow";
-                provBox.className = "flex items-center bg-slate-800 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700 shadow-sm";
-                periodeBox.className = "flex items-center bg-slate-800 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700 shadow-sm";
-                provSelect.className = "bg-slate-900 font-bold text-xs px-2 py-1 rounded focus:outline-none border border-slate-700";
-                periodeSelect.className = "bg-slate-900 font-bold text-xs px-2 py-1 rounded focus:outline-none border border-slate-700";
-                statusSelect.className = "bg-slate-800 text-xs px-2 py-1 rounded border border-slate-700 focus:outline-none font-semibold";
-                searchInput.className = "bg-slate-800 text-xs px-2.5 py-1 rounded border border-slate-700 focus:outline-none text-slate-100";
-                
-                tableContainer.className = "h-80 bg-slate-900 text-slate-100 border-t border-slate-800 flex flex-col shrink-0 z-20 transition-colors duration-300";
-                tableHeaderBar.className = "px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex justify-between items-center transition-colors duration-300";
-                tableHeadTr.className = "bg-slate-800 sticky top-0 font-semibold z-10 transition-colors duration-300";
-                
-                rightAside.className = "w-[410px] bg-slate-900 text-slate-100 border-l border-slate-800 flex flex-col shrink-0 z-20 shadow-2xl transition-colors duration-300";
-                asideHeader.className = "p-3 border-b border-slate-800 bg-slate-900/90 flex justify-between items-center transition-colors duration-300";
-                chartCard.className = "bg-slate-800/60 p-3 rounded-lg border border-slate-700 flex-1 flex flex-col transition-colors duration-300 min-h-[260px]";
-                legendCard.className = "bg-slate-800/80 p-3 rounded-lg border border-slate-700 space-y-1.5 text-xs transition-colors duration-300";
-                infoCard.className = "bg-slate-800/80 p-3 rounded-lg border border-slate-700 space-y-1.5 text-xs transition-colors duration-300";
-                
-                themeIcon.className = "fa-solid fa-moon";
-                themeText.innerText = "Mode Terang";
-            } else {
-                htmlRoot.classList.remove('dark');
-                mainBody.className = "bg-slate-200 text-slate-900 flex flex-col h-screen overflow-hidden transition-colors duration-300";
-                topHeader.className = "bg-white text-slate-900 border-b border-slate-300 h-14 flex items-center justify-between px-6 z-20 shrink-0 transition-colors duration-300 shadow-sm";
-                themeBtn.className = "bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold flex items-center space-x-1.5 transition shadow-sm";
-                provBox.className = "flex items-center bg-slate-100 text-slate-900 px-2.5 py-1 rounded-lg border border-slate-300 shadow-sm";
-                periodeBox.className = "flex items-center bg-slate-100 text-slate-900 px-2.5 py-1 rounded-lg border border-slate-300 shadow-sm";
-                provSelect.className = "bg-white font-bold text-xs px-2 py-1 rounded focus:outline-none border border-slate-300";
-                periodeSelect.className = "bg-white font-bold text-xs px-2 py-1 rounded focus:outline-none border border-slate-300";
-                statusSelect.className = "bg-white text-xs px-2 py-1 rounded border border-slate-300 focus:outline-none font-semibold";
-                searchInput.className = "bg-white text-xs px-2.5 py-1 rounded border border-slate-300 focus:outline-none text-slate-900";
-                
-                tableContainer.className = "h-80 bg-white text-slate-900 border-t border-slate-300 flex flex-col shrink-0 z-20 transition-colors duration-300 shadow-lg";
-                tableHeaderBar.className = "px-4 py-2 bg-slate-100 border-b border-slate-300 flex justify-between items-center transition-colors duration-300";
-                tableHeadTr.className = "bg-slate-200 sticky top-0 font-bold z-10 transition-colors duration-300 border-b border-slate-300";
-                
-                rightAside.className = "w-[410px] bg-white text-slate-900 border-l border-slate-300 flex flex-col shrink-0 z-20 shadow-2xl transition-colors duration-300";
-                asideHeader.className = "p-3 border-b border-slate-300 bg-slate-100 flex justify-between items-center transition-colors duration-300";
-                chartCard.className = "bg-slate-50 p-3 rounded-lg border border-slate-300 flex-1 flex flex-col transition-colors duration-300 shadow-sm min-h-[260px]";
-                legendCard.className = "bg-slate-100 p-3 rounded-lg border border-slate-300 space-y-1.5 text-xs transition-colors duration-300 shadow-sm";
-                infoCard.className = "bg-slate-100 p-3 rounded-lg border border-slate-300 space-y-1.5 text-xs transition-colors duration-300 shadow-sm";
-                
-                themeIcon.className = "fa-solid fa-sun";
-                themeText.innerText = "Mode Gelap";
-            }
-            renderMapAndTable();
-            if (myChart) updateChart();
-        }
-
-        function parseHtmlPublishedSheet(htmlText, targetGid) {
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(htmlText, "text/html");
-            const container = doc.getElementById(targetGid) || doc.querySelector("table.waffle");
-            if (!container) return [];
-            const table = container.tagName === "TABLE" ? container : container.querySelector("table");
-            if (!table) return [];
-
-            const trs = Array.from(table.querySelectorAll("tbody tr"));
-            if (trs.length < 2) return [];
-
-            let headerIdx = -1;
-            let headers = [];
-            for (let i = 0; i < Math.min(10, trs.length); i++) {
-                const cells = Array.from(trs[i].querySelectorAll("td, th")).map(td => td.textContent.trim());
-                const joined = cells.join(" ").toLowerCase();
-                if (joined.includes("nama lokasi") || joined.includes("latitude")) {
-                    headerIdx = i;
-                    headers = cells;
-                    break;
-                }
-            }
-            if (headerIdx === -1) return [];
-
-            const rows = [];
-            for (let i = headerIdx + 1; i < trs.length; i++) {
-                const cells = Array.from(trs[i].querySelectorAll("td, th")).map(td => td.textContent.trim());
-                if (cells.length === 0) continue;
-                const obj = {};
-                headers.forEach((h, idx) => {
-                    if (h) obj[h] = cells[idx] !== undefined ? cells[idx] : '-';
-                });
-                rows.push(obj);
-            }
-            return rows;
-        }
-
-        async function loadPublishedData() {
-            const pubBase = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFaPHf0f4hAFE224Ky5oQ_fmYwBO4jpgzS-VDP3yQnOgUKWyEGBhSZYLTYKiCSOQo-e0onqCuPYLFr";
-            const csvUrls = [
-                `${pubBase}/pub?gid=1600256817&single=true&output=csv`,
-                `${pubBase}/pub?gid=1591368128&single=true&output=csv`,
-                `https://docs.google.com/spreadsheets/d/1Kar_2_pGfFAcFwR4fyDw06r5a21wKICUTq_uhW2Ou8I/gviz/tq?tqx=out:csv&gid=1600256817`
-            ];
-
-            for (const url of csvUrls) {
-                try {
-                    const res = await fetch(url, { cache: "no-store" });
-                    if (!res.ok) continue;
-                    const text = await res.text();
-                    if (!text || text.trim().startsWith("<!DOCTYPE html>")) continue;
-                    const workbook = XLSX.read(text, { type: 'string', raw: true });
-                    const sheetName = workbook.SheetNames[0];
-                    const jsonRows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '-' });
-                    if (jsonRows.length > 0) return jsonRows;
-                } catch (e) {}
-            }
-
-            const resHtml = await fetch(`${pubBase}/pubhtml`, { cache: "no-store" });
-            if (!resHtml.ok) throw new Error(`HTTP ${resHtml.status}`);
-            const htmlText = await resHtml.text();
-            const parsed = parseHtmlPublishedSheet(htmlText, "1600256817");
-            if (parsed.length === 0) throw new Error("Tabel GIS (Baku Mutu untuk Peruntukan TK) tidak ditemukan di pubhtml.");
-            return parsed;
-        }
-
-        window.addEventListener('DOMContentLoaded', async () => {
-            const statusEl = document.getElementById('loadStatus');
-            try {
-                const jsonRows = await loadPublishedData();
-
-                globalData = jsonRows.map(row => {
-                    let cleanRow = {};
-                    for (let key in row) {
-                        let cleanKey = key.trim().replace(/^\uFEFF/, '');
-                        cleanRow[cleanKey] = row[key];
-                    }
-                    return cleanRow;
-                }).filter(r => {
-                    let nama = getVal(r, ['Nama Lokasi', 'Lokasi', 'Stasiun']);
-                    let lat = parseCoord(getVal(r, ['Latitude', 'Lat', 'Y']));
-                    let lon = parseCoord(getVal(r, ['Longtitude', 'Longitude', 'Lon', 'Lng', 'X']));
-                    return nama !== '-' && !isNaN(lat) && !isNaN(lon);
-                });
-
-                statusEl.innerText = `Berhasil memuat ${globalData.length} titik lokasi dari sheet GIS (Peruntukan TK)!`;
-                initFilters();
-                filterAndUpdate();
-
-                setTimeout(() => { map.invalidateSize(); }, 300);
-                setTimeout(() => { map.invalidateSize(); }, 1000);
-            } catch (err) {
-                const isFileProto = window.location.protocol === 'file:';
-                statusEl.innerText = isFileProto
-                    ? `Gagal memuat karena dibuka lewat file://! Upload ke GitHub Pages atau buka via Live Server VS Code.`
-                    : `Gagal memuat data dari Google Sheets (${err.message}).`;
-                console.error(err);
-            }
-        });
-
-        function initFilters() {
-            let provSet = new Set();
-            let periodeSet = new Set();
-            let statusSet = new Set();
-
-            globalData.forEach(d => {
-                let p = getVal(d, ['Provinsi']);
-                if (p && p !== '-') provSet.add(String(p).trim());
-
-                let per = getVal(d, ['Periode', 'Tahun', 'Semester']);
-                if (per && per !== '-') periodeSet.add(String(per).trim());
-
-                let st = getVal(d, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']);
-                if (st && st !== '-') statusSet.add(String(st).trim());
-            });
-
-            const provSelect = document.getElementById('provSelect');
-            provSelect.innerHTML = '<option value="ALL">Semua Provinsi</option>';
-            Array.from(provSet).sort().forEach(p => {
-                provSelect.innerHTML += `<option value="${p}">${p}</option>`;
-            });
-
-            const periodeSelect = document.getElementById('periodeSelect');
-            periodeSelect.innerHTML = '<option value="ALL">Semua Periode</option>';
-            Array.from(periodeSet).sort().forEach(per => {
-                periodeSelect.innerHTML += `<option value="${per}">${per}</option>`;
-            });
-
-            const statusSelect = document.getElementById('statusSelect');
-            statusSelect.innerHTML = '<option value="ALL">Semua Status Mutu</option>';
-            Array.from(statusSet).sort().forEach(st => {
-                statusSelect.innerHTML += `<option value="${st}">${st}</option>`;
-            });
-        }
-
-        function filterAndUpdate() {
-            if (globalData.length === 0) return;
-            const selectedProv = document.getElementById('provSelect').value;
-            const selectedPeriode = document.getElementById('periodeSelect').value;
-            const selectedStatus = document.getElementById('statusSelect').value;
-            const keyword = document.getElementById('searchInput').value.toLowerCase();
-
-            filteredDataCache = globalData.filter(d => {
-                let prov = String(getVal(d, ['Provinsi'])).trim();
-                let periode = String(getVal(d, ['Periode', 'Tahun', 'Semester'])).trim();
-                let status = String(getVal(d, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu'])).trim();
-                let namaLokasi = String(getVal(d, ['Nama Lokasi', 'Lokasi', 'Stasiun'])).toLowerCase();
-
-                let matchProv = (selectedProv === 'ALL' || prov === selectedProv);
-                let matchPeriode = (selectedPeriode === 'ALL' || periode === selectedPeriode);
-                let matchStatus = (selectedStatus === 'ALL' || status === selectedStatus);
-                let matchKeyword = (!keyword || namaLokasi.includes(keyword) || prov.toLowerCase().includes(keyword));
-                
-                return matchProv && matchPeriode && matchStatus && matchKeyword;
-            });
-
-            currentPage = 1;
-            renderMapAndTable();
-            updateChart();
-            setTimeout(() => { map.invalidateSize(); }, 100);
-        }
-
-        function renderMapAndTable() {
-            markersLayer.clearLayers();
-            let bounds = [];
-
-            filteredDataCache.forEach((p) => {
-                let lat = parseCoord(getVal(p, ['Latitude', 'Lat', 'Y']));
-                let lon = parseCoord(getVal(p, ['Longtitude', 'Longitude', 'Lon', 'Lng', 'X']));
-                if (isNaN(lat) || isNaN(lon)) return;
-
-                let namaLokasi = getVal(p, ['Nama Lokasi', 'Lokasi', 'Stasiun']);
-                let provinsi = getVal(p, ['Provinsi']);
-                let skorStoret = getVal(p, ['Skor Storet', 'Skor']);
-                let bakuMutu = getVal(p, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']);
-                let periode = getVal(p, ['Periode', 'Tahun', 'Semester']);
-
-                const stStyle = getStatusStyle(bakuMutu);
-
-                let circleMarker = L.circleMarker([lat, lon], {
-                    radius: 5.5,
-                    fillColor: stStyle.fill,
-                    color: stStyle.border,
-                    weight: 1.5,
-                    fillOpacity: 0.88
-                });
-
-                let popupTitleColor = isDarkMode ? '#22d6f1' : '#3188a1';
-                circleMarker.bindPopup(`
-                    <div class="p-2 text-xs">
-                        <h4 class="font-bold text-sm mb-1" style="color: ${popupTitleColor};">${namaLokasi}</h4>
-                        <p class="text-[11px] mb-2 font-medium opacity-90"><i class="fa-solid fa-location-dot mr-1"></i> ${provinsi}</p>
-                        <div class="space-y-1.5 p-2.5 rounded-lg border ${isDarkMode ? 'bg-slate-950 border-slate-800 text-slate-100' : 'bg-slate-100 border-slate-300 text-slate-900 font-medium'}">
-                            <div class="flex justify-between items-center border-b pb-1"><span class="opacity-75">Periode:</span> <span class="font-bold">${periode}</span></div>
-                            <div class="flex justify-between items-center border-b pb-1"><span class="opacity-75">Skor Storet:</span> <span class="font-bold">${skorStoret}</span></div>
-                            <div class="flex justify-between items-center border-b pb-1"><span class="opacity-75">Baku Mutu Storet:</span> <span>${formatStatusBadge(bakuMutu)}</span></div>
-                            <div class="flex justify-between items-center pt-0.5"><span class="opacity-75">Koordinat:</span> <span class="font-mono text-[11px]">${lat.toFixed(5)}, ${lon.toFixed(5)}</span></div>
-                        </div>
-                    </div>
-                `);
-
-                markersLayer.addLayer(circleMarker);
-                
-                if (lat >= -11 && lat <= 6 && lon >= 95 && lon <= 141) {
-                    bounds.push([lat, lon]);
-                }
-            });
-
-            if (bounds.length > 0) {
-                setTimeout(() => {
-                    map.invalidateSize();
-                    try {
-                        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 10 });
-                    } catch (e) {
-                        map.setView([-2.5, 118.0], 5);
-                    }
-                }, 200);
-            }
-
-            let totalPages = Math.ceil(filteredDataCache.length / rowsPerPage) || 1;
-            if (currentPage > totalPages) currentPage = totalPages;
-            if (currentPage < 1) currentPage = 1;
-
-            let startIndex = (currentPage - 1) * rowsPerPage;
-            let endIndex = startIndex + rowsPerPage;
-            let paginatedData = filteredDataCache.slice(startIndex, endIndex);
-
-            let tableHtml = '';
-            paginatedData.forEach((p, idx) => {
-                let lat = parseCoord(getVal(p, ['Latitude', 'Lat', 'Y']));
-                let lon = parseCoord(getVal(p, ['Longtitude', 'Longitude', 'Lon', 'Lng', 'X']));
-                let hasCoord = !isNaN(lat) && !isNaN(lon);
-
-                let noVal = getVal(p, ['No.', 'No']);
-                let namaLokasi = getVal(p, ['Nama Lokasi', 'Lokasi', 'Stasiun']);
-                let provinsi = getVal(p, ['Provinsi']);
-                let periode = getVal(p, ['Periode', 'Tahun', 'Semester']);
-                let skorStoret = getVal(p, ['Skor Storet', 'Skor']);
-                let bakuMutu = getVal(p, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']);
-
-                let rowHoverClass = isDarkMode ? "hover:bg-slate-800/60 border-slate-800 text-slate-200" : "hover:bg-slate-100 border-slate-200 text-slate-900 font-medium";
-                let codeColorStyle = isDarkMode ? "color: #22d6f1;" : "color: #3188a1;";
-                let btnStyle = isDarkMode ? "background-color: rgba(34, 214, 241, 0.2); color: #22d6f1;" : "background-color: #e0f2fe; color: #3188a1;";
-
-                tableHtml += `
-                    <tr class="${rowHoverClass} cursor-pointer transition border-b" ${hasCoord ? `onclick="map.setView([${lat},${lon}], 12)"` : ''}>
-                        <td class="p-2.5 text-center font-bold" style="${codeColorStyle}">${noVal !== '-' ? noVal : (startIndex + idx + 1)}</td>
-                        <td class="p-2.5 font-bold">${namaLokasi}</td>
-                        <td class="p-2.5 font-semibold">${provinsi}</td>
-                        <td class="p-2.5 text-center">${periode}</td>
-                        <td class="p-2.5 text-center font-bold">${skorStoret}</td>
-                        <td class="p-2.5 text-center">${formatStatusBadge(bakuMutu)}</td>
-                        <td class="p-2.5 text-center font-mono text-[11px]">${hasCoord ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : '-'}</td>
-                        <td class="p-2.5 text-center">
-                            ${hasCoord ? `<button onclick="event.stopPropagation(); map.setView([${lat},${lon}], 13);" class="px-2 py-1 rounded text-xs font-bold transition" style="${btnStyle}"><i class="fa-solid fa-location-dot"></i></button>` : '-'}
-                        </td>
-                    </tr>
-                `;
-            });
-
-            document.getElementById('dataTableBody').innerHTML = tableHtml;
-            document.getElementById('tableCount').innerText = `Menampilkan ${filteredDataCache.length === 0 ? 0 : startIndex + 1}-${Math.min(endIndex, filteredDataCache.length)} dari ${filteredDataCache.length} data`;
-            document.getElementById('pageInfo').innerText = `${currentPage} / ${totalPages}`;
-            document.getElementById('prevBtn').disabled = (currentPage === 1);
-            document.getElementById('nextBtn').disabled = (currentPage === totalPages);
-        }
-
-        function prevPage() {
-            if (currentPage > 1) { currentPage--; renderMapAndTable(); }
-        }
-        function nextPage() {
-            let totalPages = Math.ceil(filteredDataCache.length / rowsPerPage) || 1;
-            if (currentPage < totalPages) { currentPage++; renderMapAndTable(); }
-        }
-
-        function updateChart() {
-            const counts = {};
-            filteredDataCache.forEach(d => {
-                let raw = getVal(d, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']);
-                let label = String(raw && raw !== '-' ? raw : 'TIDAK DIKETAHUI').trim();
-                counts[label] = (counts[label] || 0) + 1;
-            });
-
-            let labels = Object.keys(counts);
-            let dataValues = Object.values(counts);
-            let bgColors = labels.map(lbl => getStatusStyle(lbl).fill);
-
-            const ctx = document.getElementById('storetChart').getContext('2d');
-            if (myChart) myChart.destroy();
-
-            myChart = new Chart(ctx, {
-                type: 'doughnut',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        data: dataValues,
-                        backgroundColor: bgColors,
-                        borderWidth: 1
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            position: 'bottom',
-                            labels: {
-                                color: isDarkMode ? '#f8fafc' : '#1e293b',
-                                font: { size: 10, weight: 'bold' }
-                            }
-                        }
-                    }
-                }
-            });
-
-            document.getElementById('summaryText').innerHTML = `Total data tersaring: <b>${filteredDataCache.length}</b> titik pemantauan kualitas air laut peruntukan terumbu karang.`;
-        }
-    </script>
-</body>
-</html>
+            const
