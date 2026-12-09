@@ -187,7 +187,7 @@
                             </tr>
                             <tr>
                                 <td class="p-2 border-r border-slate-700 font-sans">Minimum</td>
-                                <td class="p-2 border-r border-slate-700">-2</td>
+                                <td class="p-2 border-r border-slate-700 font-sans">-2</td>
                                 <td class="p-2 border-r border-slate-700">-4</td>
                                 <td class="p-2">-6</td>
                             </tr>
@@ -374,7 +374,8 @@
         function getVal(row, aliases) {
             const normAliases = aliases.map(normalizeKey);
             for (let key in row) {
-                if (normAliases.includes(normalizeKey(key))) {
+                const nk = normalizeKey(key);
+                if (normAliases.includes(nk) || normAliases.some(a => nk.includes(a) && a.length >= 4)) {
                     const v = row[key];
                     if (v !== undefined && v !== null && String(v).trim() !== '') return v;
                 }
@@ -488,4 +489,387 @@
                         if (match && match[1]) {
                             const byGid = doc.getElementById(match[1]);
                             if (byGid) {
-                                const tbl = byGid.tagName === "TABLE" ? byGid : byGid.
+                                const tbl = byGid.tagName === "TABLE" ? byGid : byGid.querySelector("table");
+                                if (tbl) return tbl;
+                            }
+                        }
+                    }
+                }
+            }
+            const tables = Array.from(doc.querySelectorAll("table.waffle"));
+            for (const tbl of tables) {
+                const headerSample = Array.from(tbl.querySelectorAll("tr")).slice(0, 8)
+                    .map(tr => tr.textContent.toLowerCase()).join(" ");
+                if (headerSample.includes("nama lokasi") && (headerSample.includes("baku mutu") || headerSample.includes("skor storet"))) {
+                    return tbl;
+                }
+            }
+            return tables[0] || null;
+        }
+
+        function parseHtmlPublishedSheet(htmlText, targetGid, targetSheetTitle) {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(htmlText, "text/html");
+            const table = findSheetTableInHtml(doc, targetGid, targetSheetTitle);
+            if (!table) return [];
+
+            const trs = Array.from(table.querySelectorAll("tbody tr"));
+            if (trs.length < 2) return [];
+
+            let headerIdx = -1;
+            let headers = [];
+            for (let i = 0; i < Math.min(12, trs.length); i++) {
+                const cells = Array.from(trs[i].querySelectorAll("td, th")).map(td => td.textContent.trim());
+                const joined = cells.join(" ").toLowerCase();
+                if (joined.includes("nama lokasi") || joined.includes("latitude")) {
+                    headerIdx = i;
+                    headers = cells;
+                    break;
+                }
+            }
+            if (headerIdx === -1) return [];
+
+            const rows = [];
+            for (let i = headerIdx + 1; i < trs.length; i++) {
+                const cells = Array.from(trs[i].querySelectorAll("td, th")).map(td => td.textContent.trim());
+                if (cells.length === 0) continue;
+                const obj = {};
+                headers.forEach((h, idx) => {
+                    if (h) obj[h] = cells[idx] !== undefined ? cells[idx] : '-';
+                });
+                rows.push(obj);
+            }
+            return rows;
+        }
+
+        function parseCsvRows(csvText) {
+            const workbook = XLSX.read(csvText, { type: 'string', raw: true });
+            const sheetName = workbook.SheetNames[0];
+            const rawMatrix = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '-' });
+            if (!rawMatrix || rawMatrix.length < 2) return [];
+
+            let headerRowIdx = -1;
+            for (let i = 0; i < Math.min(12, rawMatrix.length); i++) {
+                const joined = rawMatrix[i].map(c => String(c || '').toLowerCase()).join(" ");
+                if (joined.includes("nama lokasi") || joined.includes("latitude")) {
+                    headerRowIdx = i;
+                    break;
+                }
+            }
+            if (headerRowIdx === -1) {
+                return XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '-' });
+            }
+
+            const headers = rawMatrix[headerRowIdx].map(h => String(h || '').trim());
+            const rows = [];
+            for (let r = headerRowIdx + 1; r < rawMatrix.length; r++) {
+                const line = rawMatrix[r];
+                const obj = {};
+                headers.forEach((h, idx) => {
+                    if (h) {
+                        const val = line[idx];
+                        obj[h] = (val === undefined || val === null || String(val).trim() === '') ? '-' : val;
+                    }
+                });
+                rows.push(obj);
+            }
+            return rows;
+        }
+
+        async function loadPublishedData() {
+            const pubBase = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFaPHf0f4hAFE224Ky5oQ_fmYwBO4jpgzS-VDP3yQnOgUKWyEGBhSZYLTYKiCSOQo-e0onqCuPYLFr";
+            const csvUrls = [
+                `${pubBase}/pub?gid=1600256817&single=true&output=csv`,
+                `${pubBase}/pub?gid=1591368128&single=true&output=csv`,
+                `https://docs.google.com/spreadsheets/d/1Kar_2_pGfFAcFwR4fyDw06r5a21wKICUTq_uhW2Ou8I/gviz/tq?tqx=out:csv&gid=1600256817`
+            ];
+
+            let bestRows = [];
+            const errors = [];
+            for (const url of csvUrls) {
+                try {
+                    const res = await fetch(url, { cache: "no-store" });
+                    if (!res.ok) {
+                        errors.push(`HTTP ${res.status}`);
+                        continue;
+                    }
+                    const text = await res.text();
+                    if (!text || text.trim().startsWith("<!DOCTYPE html>")) continue;
+                    const jsonRows = parseCsvRows(text);
+                    if (jsonRows.length > bestRows.length) bestRows = jsonRows;
+                } catch (e) {
+                    errors.push(e.message || "fetch gagal");
+                }
+            }
+
+            try {
+                const resHtml = await fetch(`${pubBase}/pubhtml`, { cache: "no-store" });
+                if (resHtml.ok) {
+                    const htmlText = await resHtml.text();
+                    const parsed = parseHtmlPublishedSheet(htmlText, "1600256817", "GIS (Baku Mutu untuk Peruntukan TK)");
+                    if (parsed.length > bestRows.length) bestRows = parsed;
+                }
+            } catch (e) {
+                errors.push(e.message || "pubhtml gagal");
+            }
+
+            if (bestRows.length === 0) {
+                throw new Error(errors[0] || "Tidak ada baris data yang bisa dibaca dari Google Sheets.");
+            }
+            return bestRows;
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            const statusEl = document.getElementById('loadStatus');
+            try {
+                const jsonRows = await loadPublishedData();
+
+                globalData = jsonRows.map(row => {
+                    let cleanRow = {};
+                    for (let key in row) {
+                        let cleanKey = key.trim().replace(/^\uFEFF/, '');
+                        cleanRow[cleanKey] = row[key];
+                    }
+                    return cleanRow;
+                }).filter(r => {
+                    let nama = getVal(r, ['Nama Lokasi', 'Lokasi', 'Stasiun']);
+                    let lat = parseCoord(getVal(r, ['Latitude', 'Lat', 'Y']));
+                    let lon = parseCoord(getVal(r, ['Longtitude', 'Longitude', 'Lon', 'Lng', 'X']));
+                    return nama !== '-' && !isNaN(lat) && !isNaN(lon);
+                });
+
+                statusEl.innerText = `Berhasil memuat ${globalData.length} titik lokasi dari sheet GIS (Peruntukan TK)!`;
+                initFilters();
+                filterAndUpdate();
+
+                setTimeout(() => { map.invalidateSize(); }, 300);
+                setTimeout(() => { map.invalidateSize(); }, 1000);
+            } catch (err) {
+                const isFileProto = window.location.protocol === 'file:';
+                statusEl.innerText = isFileProto
+                    ? `Gagal memuat karena dibuka lewat file://! Buka link GitHub Pages atau Live Server VS Code.`
+                    : `Gagal memuat data dari Google Sheets (${err.message}).`;
+                console.error(err);
+            }
+        });
+
+        function initFilters() {
+            let provSet = new Set();
+            let periodeSet = new Set();
+            let statusSet = new Set();
+
+            globalData.forEach(d => {
+                let p = getVal(d, ['Provinsi']);
+                if (p && p !== '-') provSet.add(String(p).trim());
+
+                let per = getVal(d, ['Periode', 'Tahun', 'Semester']);
+                if (per && per !== '-') periodeSet.add(String(per).trim());
+
+                let st = normalizeStatus(getVal(d, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']));
+                if (st) statusSet.add(st);
+            });
+
+            const provSelect = document.getElementById('provSelect');
+            provSelect.innerHTML = '<option value="ALL">Semua Provinsi</option>';
+            Array.from(provSet).sort().forEach(p => {
+                provSelect.innerHTML += `<option value="${p}">${p}</option>`;
+            });
+
+            const periodeSelect = document.getElementById('periodeSelect');
+            periodeSelect.innerHTML = '<option value="ALL">Semua Periode</option>';
+            Array.from(periodeSet).sort().forEach(per => {
+                periodeSelect.innerHTML += `<option value="${per}">${per}</option>`;
+            });
+
+            const statusSelect = document.getElementById('statusSelect');
+            statusSelect.innerHTML = '<option value="ALL">Semua Status Mutu</option>';
+            Array.from(statusSet).sort().forEach(st => {
+                statusSelect.innerHTML += `<option value="${st}">${st}</option>`;
+            });
+        }
+
+        function filterAndUpdate() {
+            if (globalData.length === 0) return;
+            const selectedProv = document.getElementById('provSelect').value;
+            const selectedPeriode = document.getElementById('periodeSelect').value;
+            const selectedStatus = document.getElementById('statusSelect').value;
+            const keyword = document.getElementById('searchInput').value.toLowerCase();
+
+            filteredDataCache = globalData.filter(d => {
+                let prov = String(getVal(d, ['Provinsi'])).trim();
+                let periode = String(getVal(d, ['Periode', 'Tahun', 'Semester'])).trim();
+                let status = normalizeStatus(getVal(d, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']));
+                let namaLokasi = String(getVal(d, ['Nama Lokasi', 'Lokasi', 'Stasiun'])).toLowerCase();
+
+                let matchProv = (selectedProv === 'ALL' || prov === selectedProv);
+                let matchPeriode = (selectedPeriode === 'ALL' || periode === selectedPeriode);
+                let matchStatus = (selectedStatus === 'ALL' || status === selectedStatus);
+                let matchKeyword = (!keyword || namaLokasi.includes(keyword) || prov.toLowerCase().includes(keyword));
+                
+                return matchProv && matchPeriode && matchStatus && matchKeyword;
+            });
+
+            currentPage = 1;
+            renderMapAndTable();
+            updateChart();
+            setTimeout(() => { map.invalidateSize(); }, 100);
+        }
+
+        function renderMapAndTable() {
+            markersLayer.clearLayers();
+            let bounds = [];
+
+            filteredDataCache.forEach((p) => {
+                let lat = parseCoord(getVal(p, ['Latitude', 'Lat', 'Y']));
+                let lon = parseCoord(getVal(p, ['Longtitude', 'Longitude', 'Lon', 'Lng', 'X']));
+                if (isNaN(lat) || isNaN(lon)) return;
+
+                let namaLokasi = getVal(p, ['Nama Lokasi', 'Lokasi', 'Stasiun']);
+                let provinsi = getVal(p, ['Provinsi']);
+                let skorStoret = getVal(p, ['Skor Storet', 'Skor']);
+                let bakuMutu = getVal(p, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']);
+                let periode = getVal(p, ['Periode', 'Tahun', 'Semester']);
+
+                const stStyle = getStatusStyle(bakuMutu);
+
+                let circleMarker = L.circleMarker([lat, lon], {
+                    radius: 5.5,
+                    fillColor: stStyle.fill,
+                    color: stStyle.border,
+                    weight: 1.5,
+                    fillOpacity: 0.88
+                });
+
+                let popupTitleColor = isDarkMode ? '#22d6f1' : '#3188a1';
+                circleMarker.bindPopup(`
+                    <div class="p-2 text-xs">
+                        <h4 class="font-bold text-sm mb-1" style="color: ${popupTitleColor};">${namaLokasi}</h4>
+                        <p class="text-[11px] mb-2 font-medium opacity-90"><i class="fa-solid fa-location-dot mr-1"></i> ${provinsi}</p>
+                        <div class="space-y-1.5 p-2.5 rounded-lg border ${isDarkMode ? 'bg-slate-950 border-slate-800 text-slate-100' : 'bg-slate-100 border-slate-300 text-slate-900 font-medium'}">
+                            <div class="flex justify-between items-center border-b pb-1"><span class="opacity-75">Periode:</span> <span class="font-bold">${periode}</span></div>
+                            <div class="flex justify-between items-center border-b pb-1"><span class="opacity-75">Skor Storet:</span> <span class="font-bold">${skorStoret}</span></div>
+                            <div class="flex justify-between items-center border-b pb-1"><span class="opacity-75">Baku Mutu Storet:</span> <span>${formatStatusBadge(bakuMutu)}</span></div>
+                            <div class="flex justify-between items-center pt-0.5"><span class="opacity-75">Koordinat:</span> <span class="font-mono text-[11px]">${lat.toFixed(5)}, ${lon.toFixed(5)}</span></div>
+                        </div>
+                    </div>
+                `);
+
+                markersLayer.addLayer(circleMarker);
+                
+                if (lat >= -11 && lat <= 6 && lon >= 95 && lon <= 141) {
+                    bounds.push([lat, lon]);
+                }
+            });
+
+            if (bounds.length > 0) {
+                setTimeout(() => {
+                    map.invalidateSize();
+                    try {
+                        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 10 });
+                    } catch (e) {
+                        map.setView([-2.5, 118.0], 5);
+                    }
+                }, 200);
+            }
+
+            let totalPages = Math.ceil(filteredDataCache.length / rowsPerPage) || 1;
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            let startIndex = (currentPage - 1) * rowsPerPage;
+            let endIndex = startIndex + rowsPerPage;
+            let paginatedData = filteredDataCache.slice(startIndex, endIndex);
+
+            let tableHtml = '';
+            paginatedData.forEach((p, idx) => {
+                let lat = parseCoord(getVal(p, ['Latitude', 'Lat', 'Y']));
+                let lon = parseCoord(getVal(p, ['Longtitude', 'Longitude', 'Lon', 'Lng', 'X']));
+                let hasCoord = !isNaN(lat) && !isNaN(lon);
+
+                let noVal = getVal(p, ['No.', 'No']);
+                let namaLokasi = getVal(p, ['Nama Lokasi', 'Lokasi', 'Stasiun']);
+                let provinsi = getVal(p, ['Provinsi']);
+                let periode = getVal(p, ['Periode', 'Tahun', 'Semester']);
+                let skorStoret = getVal(p, ['Skor Storet', 'Skor']);
+                let bakuMutu = getVal(p, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']);
+
+                let rowHoverClass = isDarkMode ? "hover:bg-slate-800/60 border-slate-800 text-slate-200" : "hover:bg-slate-100 border-slate-200 text-slate-900 font-medium";
+                let codeColorStyle = isDarkMode ? "color: #22d6f1;" : "color: #3188a1;";
+                let btnStyle = isDarkMode ? "background-color: rgba(34, 214, 241, 0.2); color: #22d6f1;" : "background-color: #e0f2fe; color: #3188a1;";
+
+                tableHtml += `
+                    <tr class="${rowHoverClass} cursor-pointer transition border-b" ${hasCoord ? `onclick="map.setView([${lat},${lon}], 12)"` : ''}>
+                        <td class="p-2.5 text-center font-bold" style="${codeColorStyle}">${noVal !== '-' ? noVal : (startIndex + idx + 1)}</td>
+                        <td class="p-2.5 font-bold">${namaLokasi}</td>
+                        <td class="p-2.5 font-semibold">${provinsi}</td>
+                        <td class="p-2.5 text-center">${periode}</td>
+                        <td class="p-2.5 text-center font-bold">${skorStoret}</td>
+                        <td class="p-2.5 text-center">${formatStatusBadge(bakuMutu)}</td>
+                        <td class="p-2.5 text-center font-mono text-[11px]">${hasCoord ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : '-'}</td>
+                        <td class="p-2.5 text-center">
+                            ${hasCoord ? `<button onclick="event.stopPropagation(); map.setView([${lat},${lon}], 13);" class="px-2 py-1 rounded text-xs font-bold transition" style="${btnStyle}"><i class="fa-solid fa-location-dot"></i></button>` : '-'}
+                        </td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('dataTableBody').innerHTML = tableHtml;
+            document.getElementById('tableCount').innerText = `Menampilkan ${filteredDataCache.length === 0 ? 0 : startIndex + 1}-${Math.min(endIndex, filteredDataCache.length)} dari ${filteredDataCache.length} data`;
+            document.getElementById('pageInfo').innerText = `${currentPage} / ${totalPages}`;
+            document.getElementById('prevBtn').disabled = (currentPage === 1);
+            document.getElementById('nextBtn').disabled = (currentPage === totalPages);
+        }
+
+        function prevPage() {
+            if (currentPage > 1) { currentPage--; renderMapAndTable(); }
+        }
+        function nextPage() {
+            let totalPages = Math.ceil(filteredDataCache.length / rowsPerPage) || 1;
+            if (currentPage < totalPages) { currentPage++; renderMapAndTable(); }
+        }
+
+        function updateChart() {
+            const counts = {};
+            filteredDataCache.forEach(d => {
+                let raw = getVal(d, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']);
+                let label = normalizeStatus(raw);
+                counts[label] = (counts[label] || 0) + 1;
+            });
+
+            let labels = Object.keys(counts);
+            let dataValues = Object.values(counts);
+            let bgColors = labels.map(lbl => getStatusStyle(lbl).fill);
+
+            const ctx = document.getElementById('storetChart').getContext('2d');
+            if (myChart) myChart.destroy();
+
+            myChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: dataValues,
+                        backgroundColor: bgColors,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: isDarkMode ? '#f8fafc' : '#1e293b',
+                                font: { size: 10, weight: 'bold' }
+                            }
+                        }
+                    }
+                }
+            });
+
+            document.getElementById('summaryText').innerHTML = `Total data tersaring: <b>${filteredDataCache.length}</b> Hasil analisis kualitas air laut terhadap terumbu karang.`;
+        }
+    </script>
+</body>
+</html>
