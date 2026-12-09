@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Hasil Analisis Baku Mutu Kualitas Air Laut terhadap Terumbu Karang</title>
+    <title>Dashboard GIS IKAL SITALA - Baku Mutu Peruntukan Terumbu Karang</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -47,11 +47,15 @@
                 <i class="fa-solid fa-water text-cyan-400" id="headerIcon"></i>
             </div>
             <div>
-                <h1 class="font-bold text-sm tracking-wide" id="headerTitleText" style="color: #22d6f1;">Dashboard Hasil Analisis Baku Mutu Kualitas Air Laut terhadap Terumbu Karang</h1>
+                <h1 class="font-bold text-sm tracking-wide" id="headerTitleText" style="color: #22d6f1;">Dashboard GIS IKAL SITALA (Baku Mutu Peruntukan Terumbu Karang)</h1>
                 <p class="text-[11px] font-medium" id="loadStatus" style="color: #67e8f9;">Memuat data dari Google Sheets...</p>
             </div>
         </div>
         <div class="flex items-center space-x-2.5">
+            <button onclick="openStoretModal()" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition shadow" id="infoStoretBtn" style="color: #22d6f1;">
+                <i class="fa-solid fa-book-open"></i>
+                <span>Info STORET</span>
+            </button>
             <button onclick="toggleTheme()" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition shadow" id="themeBtn" style="color: #22d6f1;">
                 <i class="fa-solid fa-moon" id="themeIcon"></i>
                 <span id="themeText">Mode Terang</span>
@@ -70,6 +74,139 @@
             </div>
         </div>
     </header>
+
+    <!-- Modal Informasi Metode STORET -->
+    <div id="storetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4" onclick="closeStoretModalOnBackdrop(event)">
+        <div id="storetModalCard" class="w-full max-w-4xl max-h-[88vh] overflow-y-auto rounded-xl border p-5 shadow-2xl space-y-5 bg-slate-900 text-slate-100 border-slate-700">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <div>
+                    <h2 class="text-base font-bold" style="color: #22d6f1;"><i class="fa-solid fa-book-open mr-2"></i>Pedoman & Sistem Penilaian Metode STORET</h2>
+                    <p class="text-[11px] opacity-80">Referensi klasifikasi status mutu dan pemberian skor parameter kualitas air.</p>
+                </div>
+                <button onclick="closeStoretModal()" class="px-2.5 py-1 rounded-lg border border-slate-600 text-xs font-bold hover:opacity-80" style="color: #22d6f1;">
+                    <i class="fa-solid fa-xmark mr-1"></i> Tutup
+                </button>
+            </div>
+
+            <!-- Klasifikasi Kelas & Baku Mutu -->
+            <div class="space-y-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider" style="color: #22d6f1;">1. Klasifikasi Skor dan Baku Mutu</h3>
+                <div class="overflow-x-auto rounded-lg border border-slate-700">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-yellow-400 text-slate-950 font-bold">
+                                <th class="p-2 border-b border-r border-slate-300">Kelas</th>
+                                <th class="p-2 border-b border-r border-slate-300">Status</th>
+                                <th class="p-2 border-b border-r border-slate-300">Skor</th>
+                                <th class="p-2 border-b border-slate-300">Baku Mutu</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-700">
+                            <tr>
+                                <td class="p-2 border-r border-slate-700 font-semibold">Kelas A</td>
+                                <td class="p-2 border-r border-slate-700">Baik Sekali</td>
+                                <td class="p-2 border-r border-slate-700 font-mono">0</td>
+                                <td class="p-2 font-semibold text-emerald-400">Memenuhi Baku Mutu</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 border-r border-slate-700 font-semibold">Kelas B</td>
+                                <td class="p-2 border-r border-slate-700">Baik</td>
+                                <td class="p-2 border-r border-slate-700 font-mono">-1 s/d -10</td>
+                                <td class="p-2 font-semibold text-yellow-300">Tercemar ringan</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 border-r border-slate-700 font-semibold">Kelas C</td>
+                                <td class="p-2 border-r border-slate-700">Sedang</td>
+                                <td class="p-2 border-r border-slate-700 font-mono">-11 s/d -30</td>
+                                <td class="p-2 font-semibold text-orange-400">Tercemar sedang</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 border-r border-slate-700 font-semibold">Kelas D</td>
+                                <td class="p-2 border-r border-slate-700">Buruk</td>
+                                <td class="p-2 border-r border-slate-700 font-mono">&ge; -31</td>
+                                <td class="p-2 font-semibold text-red-400">Tercemar berat</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-[11px] italic opacity-80">Sumber: Keputusan Menteri Negara Lingkungan Hidup Nomor 115 Tahun 2003 tentang Pedoman Penentuan Status Mutu Air.</p>
+            </div>
+
+            <!-- Langkah-langkah Penentuan Status Mutu -->
+            <div class="space-y-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider" style="color: #22d6f1;">2. Langkah Penentuan Status Mutu Air (STORET)</h3>
+                <ol class="list-decimal list-inside space-y-1.5 text-xs leading-relaxed">
+                    <li>Mengumpulkan data kualitas air dan debit air secara periodik (deret waktu / <em>time series data</em>) serta membandingkan tiap parameter dengan nilai baku mutu sesuai kelas peruntukan air.</li>
+                    <li>Membandingkan data hasil pengukuran masing-masing parameter air dengan baku mutu yang sesuai dengan kelas air.</li>
+                    <li>Jika hasil pengukuran memenuhi baku mutu air (hasil pengukuran &lt; baku mutu), diberi skor <strong>0</strong>.</li>
+                    <li>Jika hasil pengukuran tidak memenuhi baku mutu air (hasil pengukuran &gt; baku mutu), diberi skor sesuai tabel sistem nilai di bawah.</li>
+                    <li>Menjumlahkan nilai negatif dari seluruh parameter dan menetapkan status mutunya berdasarkan total skor yang diperoleh.</li>
+                </ol>
+            </div>
+
+            <!-- Tabel Sistem Nilai -->
+            <div class="space-y-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider" style="color: #22d6f1;">3. Sistem Nilai untuk Menentukan Status Mutu Air</h3>
+                <div class="overflow-x-auto rounded-lg border border-slate-700">
+                    <table class="w-full text-center text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-800 text-cyan-300 font-bold">
+                                <th class="p-2 border-b border-r border-slate-700" rowspan="2">Jumlah Contoh<sup>1)</sup></th>
+                                <th class="p-2 border-b border-r border-slate-700" rowspan="2">Nilai</th>
+                                <th class="p-2 border-b border-slate-700" colspan="3">Parameter</th>
+                            </tr>
+                            <tr class="bg-slate-800 text-cyan-200 font-semibold">
+                                <th class="p-2 border-b border-r border-slate-700">Fisika</th>
+                                <th class="p-2 border-b border-r border-slate-700">Kimia</th>
+                                <th class="p-2 border-b border-slate-700">Biologi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-700 font-mono">
+                            <tr>
+                                <td class="p-2 border-r border-slate-700 font-sans font-semibold" rowspan="3">&lt; 10</td>
+                                <td class="p-2 border-r border-slate-700 font-sans">Maksimum</td>
+                                <td class="p-2 border-r border-slate-700">-1</td>
+                                <td class="p-2 border-r border-slate-700">-2</td>
+                                <td class="p-2">-3</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 border-r border-slate-700 font-sans">Minimum</td>
+                                <td class="p-2 border-r border-slate-700">-1</td>
+                                <td class="p-2 border-r border-slate-700">-2</td>
+                                <td class="p-2">-3</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 border-r border-slate-700 font-sans">Rata-rata</td>
+                                <td class="p-2 border-r border-slate-700">-3</td>
+                                <td class="p-2 border-r border-slate-700">-6</td>
+                                <td class="p-2">-9</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 border-r border-slate-700 font-sans font-semibold" rowspan="3">&ge; 10</td>
+                                <td class="p-2 border-r border-slate-700 font-sans">Maksimum</td>
+                                <td class="p-2 border-r border-slate-700">-2</td>
+                                <td class="p-2 border-r border-slate-700">-4</td>
+                                <td class="p-2">-6</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 border-r border-slate-700 font-sans">Minimum</td>
+                                <td class="p-2 border-r border-slate-700">-2</td>
+                                <td class="p-2 border-r border-slate-700">-4</td>
+                                <td class="p-2">-6</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2 border-r border-slate-700 font-sans">Rata-rata</td>
+                                <td class="p-2 border-r border-slate-700">-6</td>
+                                <td class="p-2 border-r border-slate-700">-12</td>
+                                <td class="p-2">-18</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-[11px] opacity-80">Sumber: Canter (1977). Catatan: <sup>1)</sup> jumlah parameter yang digunakan untuk penentuan status mutu air.</p>
+            </div>
+        </div>
+    </div>
 
     <div class="flex flex-1 overflow-hidden">
         <div class="flex-1 flex flex-col h-full overflow-hidden">
@@ -168,6 +305,22 @@
         let currentPage = 1;
         const rowsPerPage = 50;
 
+        function openStoretModal() {
+            const modal = document.getElementById('storetModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeStoretModal() {
+            const modal = document.getElementById('storetModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function closeStoretModalOnBackdrop(event) {
+            if (event.target.id === 'storetModal') closeStoretModal();
+        }
+
         function normalizeKey(k) {
             return String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         }
@@ -246,6 +399,8 @@
             const legendCard = document.getElementById('legendCard');
             const infoCard = document.getElementById('infoCard');
             const themeBtn = document.getElementById('themeBtn');
+            const infoStoretBtn = document.getElementById('infoStoretBtn');
+            const storetModalCard = document.getElementById('storetModalCard');
             const themeIcon = document.getElementById('themeIcon');
             const themeText = document.getElementById('themeText');
             const provBox = document.getElementById('provBox');
@@ -257,7 +412,7 @@
 
             const activeColor = isDarkMode ? '#22d6f1' : '#3188a1';
 
-            ['headerTitleText', 'loadStatus', 'themeBtn', 'provSelect', 'periodeSelect', 'statusSelect', 'tableTitle', 'tableCount', 'prevBtn', 'nextBtn', 'asideTitle', 'legendTitle', 'infoTitle', 'tableHeadTr'].forEach(id => {
+            ['headerTitleText', 'loadStatus', 'infoStoretBtn', 'themeBtn', 'provSelect', 'periodeSelect', 'statusSelect', 'tableTitle', 'tableCount', 'prevBtn', 'nextBtn', 'asideTitle', 'legendTitle', 'infoTitle', 'tableHeadTr'].forEach(id => {
                 document.getElementById(id).style.color = activeColor;
             });
 
@@ -265,7 +420,9 @@
                 htmlRoot.classList.add('dark');
                 mainBody.className = "bg-slate-950 text-slate-100 flex flex-col h-screen overflow-hidden transition-colors duration-300";
                 topHeader.className = "bg-slate-900 text-slate-100 border-b border-slate-800 h-14 flex items-center justify-between px-6 z-20 shrink-0 transition-colors duration-300";
+                infoStoretBtn.className = "bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition shadow";
                 themeBtn.className = "bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition shadow";
+                storetModalCard.className = "w-full max-w-4xl max-h-[88vh] overflow-y-auto rounded-xl border p-5 shadow-2xl space-y-5 bg-slate-900 text-slate-100 border-slate-700";
                 provBox.className = "flex items-center bg-slate-800 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700 shadow-sm";
                 periodeBox.className = "flex items-center bg-slate-800 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700 shadow-sm";
                 provSelect.className = "bg-slate-900 font-bold text-xs px-2 py-1 rounded focus:outline-none border border-slate-700";
@@ -289,7 +446,9 @@
                 htmlRoot.classList.remove('dark');
                 mainBody.className = "bg-slate-200 text-slate-900 flex flex-col h-screen overflow-hidden transition-colors duration-300";
                 topHeader.className = "bg-white text-slate-900 border-b border-slate-300 h-14 flex items-center justify-between px-6 z-20 shrink-0 transition-colors duration-300 shadow-sm";
+                infoStoretBtn.className = "bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold flex items-center space-x-1.5 transition shadow-sm";
                 themeBtn.className = "bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold flex items-center space-x-1.5 transition shadow-sm";
+                storetModalCard.className = "w-full max-w-4xl max-h-[88vh] overflow-y-auto rounded-xl border p-5 shadow-2xl space-y-5 bg-white text-slate-900 border-slate-300";
                 provBox.className = "flex items-center bg-slate-100 text-slate-900 px-2.5 py-1 rounded-lg border border-slate-300 shadow-sm";
                 periodeBox.className = "flex items-center bg-slate-100 text-slate-900 px-2.5 py-1 rounded-lg border border-slate-300 shadow-sm";
                 provSelect.className = "bg-white font-bold text-xs px-2 py-1 rounded focus:outline-none border border-slate-300";
@@ -511,200 +670,3 @@
             });
 
             const periodeSelect = document.getElementById('periodeSelect');
-            periodeSelect.innerHTML = '<option value="ALL">Semua Periode</option>';
-            Array.from(periodeSet).sort().forEach(per => {
-                periodeSelect.innerHTML += `<option value="${per}">${per}</option>`;
-            });
-
-            const statusSelect = document.getElementById('statusSelect');
-            statusSelect.innerHTML = '<option value="ALL">Semua Status Mutu</option>';
-            Array.from(statusSet).sort().forEach(st => {
-                statusSelect.innerHTML += `<option value="${st}">${st}</option>`;
-            });
-        }
-
-        function filterAndUpdate() {
-            if (globalData.length === 0) return;
-            const selectedProv = document.getElementById('provSelect').value;
-            const selectedPeriode = document.getElementById('periodeSelect').value;
-            const selectedStatus = document.getElementById('statusSelect').value;
-            const keyword = document.getElementById('searchInput').value.toLowerCase();
-
-            filteredDataCache = globalData.filter(d => {
-                let prov = String(getVal(d, ['Provinsi'])).trim();
-                let periode = String(getVal(d, ['Periode', 'Tahun', 'Semester'])).trim();
-                let status = normalizeStatus(getVal(d, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']));
-                let namaLokasi = String(getVal(d, ['Nama Lokasi', 'Lokasi', 'Stasiun'])).toLowerCase();
-
-                let matchProv = (selectedProv === 'ALL' || prov === selectedProv);
-                let matchPeriode = (selectedPeriode === 'ALL' || periode === selectedPeriode);
-                let matchStatus = (selectedStatus === 'ALL' || status === selectedStatus);
-                let matchKeyword = (!keyword || namaLokasi.includes(keyword) || prov.toLowerCase().includes(keyword));
-                
-                return matchProv && matchPeriode && matchStatus && matchKeyword;
-            });
-
-            currentPage = 1;
-            renderMapAndTable();
-            updateChart();
-            setTimeout(() => { map.invalidateSize(); }, 100);
-        }
-
-        function renderMapAndTable() {
-            markersLayer.clearLayers();
-            let bounds = [];
-
-            filteredDataCache.forEach((p) => {
-                let lat = parseCoord(getVal(p, ['Latitude', 'Lat', 'Y']));
-                let lon = parseCoord(getVal(p, ['Longtitude', 'Longitude', 'Lon', 'Lng', 'X']));
-                if (isNaN(lat) || isNaN(lon)) return;
-
-                let namaLokasi = getVal(p, ['Nama Lokasi', 'Lokasi', 'Stasiun']);
-                let provinsi = getVal(p, ['Provinsi']);
-                let skorStoret = getVal(p, ['Skor Storet', 'Skor']);
-                let bakuMutu = getVal(p, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']);
-                let periode = getVal(p, ['Periode', 'Tahun', 'Semester']);
-
-                const stStyle = getStatusStyle(bakuMutu);
-
-                let circleMarker = L.circleMarker([lat, lon], {
-                    radius: 5.5,
-                    fillColor: stStyle.fill,
-                    color: stStyle.border,
-                    weight: 1.5,
-                    fillOpacity: 0.88
-                });
-
-                let popupTitleColor = isDarkMode ? '#22d6f1' : '#3188a1';
-                circleMarker.bindPopup(`
-                    <div class="p-2 text-xs">
-                        <h4 class="font-bold text-sm mb-1" style="color: ${popupTitleColor};">${namaLokasi}</h4>
-                        <p class="text-[11px] mb-2 font-medium opacity-90"><i class="fa-solid fa-location-dot mr-1"></i> ${provinsi}</p>
-                        <div class="space-y-1.5 p-2.5 rounded-lg border ${isDarkMode ? 'bg-slate-950 border-slate-800 text-slate-100' : 'bg-slate-100 border-slate-300 text-slate-900 font-medium'}">
-                            <div class="flex justify-between items-center border-b pb-1"><span class="opacity-75">Periode:</span> <span class="font-bold">${periode}</span></div>
-                            <div class="flex justify-between items-center border-b pb-1"><span class="opacity-75">Skor Storet:</span> <span class="font-bold">${skorStoret}</span></div>
-                            <div class="flex justify-between items-center border-b pb-1"><span class="opacity-75">Baku Mutu Storet:</span> <span>${formatStatusBadge(bakuMutu)}</span></div>
-                            <div class="flex justify-between items-center pt-0.5"><span class="opacity-75">Koordinat:</span> <span class="font-mono text-[11px]">${lat.toFixed(5)}, ${lon.toFixed(5)}</span></div>
-                        </div>
-                    </div>
-                `);
-
-                markersLayer.addLayer(circleMarker);
-                
-                if (lat >= -11 && lat <= 6 && lon >= 95 && lon <= 141) {
-                    bounds.push([lat, lon]);
-                }
-            });
-
-            if (bounds.length > 0) {
-                setTimeout(() => {
-                    map.invalidateSize();
-                    try {
-                        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 10 });
-                    } catch (e) {
-                        map.setView([-2.5, 118.0], 5);
-                    }
-                }, 200);
-            }
-
-            let totalPages = Math.ceil(filteredDataCache.length / rowsPerPage) || 1;
-            if (currentPage > totalPages) currentPage = totalPages;
-            if (currentPage < 1) currentPage = 1;
-
-            let startIndex = (currentPage - 1) * rowsPerPage;
-            let endIndex = startIndex + rowsPerPage;
-            let paginatedData = filteredDataCache.slice(startIndex, endIndex);
-
-            let tableHtml = '';
-            paginatedData.forEach((p, idx) => {
-                let lat = parseCoord(getVal(p, ['Latitude', 'Lat', 'Y']));
-                let lon = parseCoord(getVal(p, ['Longtitude', 'Longitude', 'Lon', 'Lng', 'X']));
-                let hasCoord = !isNaN(lat) && !isNaN(lon);
-
-                let noVal = getVal(p, ['No.', 'No']);
-                let namaLokasi = getVal(p, ['Nama Lokasi', 'Lokasi', 'Stasiun']);
-                let provinsi = getVal(p, ['Provinsi']);
-                let periode = getVal(p, ['Periode', 'Tahun', 'Semester']);
-                let skorStoret = getVal(p, ['Skor Storet', 'Skor']);
-                let bakuMutu = getVal(p, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']);
-
-                let rowHoverClass = isDarkMode ? "hover:bg-slate-800/60 border-slate-800 text-slate-200" : "hover:bg-slate-100 border-slate-200 text-slate-900 font-medium";
-                let codeColorStyle = isDarkMode ? "color: #22d6f1;" : "color: #3188a1;";
-                let btnStyle = isDarkMode ? "background-color: rgba(34, 214, 241, 0.2); color: #22d6f1;" : "background-color: #e0f2fe; color: #3188a1;";
-
-                tableHtml += `
-                    <tr class="${rowHoverClass} cursor-pointer transition border-b" ${hasCoord ? `onclick="map.setView([${lat},${lon}], 12)"` : ''}>
-                        <td class="p-2.5 text-center font-bold" style="${codeColorStyle}">${noVal !== '-' ? noVal : (startIndex + idx + 1)}</td>
-                        <td class="p-2.5 font-bold">${namaLokasi}</td>
-                        <td class="p-2.5 font-semibold">${provinsi}</td>
-                        <td class="p-2.5 text-center">${periode}</td>
-                        <td class="p-2.5 text-center font-bold">${skorStoret}</td>
-                        <td class="p-2.5 text-center">${formatStatusBadge(bakuMutu)}</td>
-                        <td class="p-2.5 text-center font-mono text-[11px]">${hasCoord ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : '-'}</td>
-                        <td class="p-2.5 text-center">
-                            ${hasCoord ? `<button onclick="event.stopPropagation(); map.setView([${lat},${lon}], 13);" class="px-2 py-1 rounded text-xs font-bold transition" style="${btnStyle}"><i class="fa-solid fa-location-dot"></i></button>` : '-'}
-                        </td>
-                    </tr>
-                `;
-            });
-
-            document.getElementById('dataTableBody').innerHTML = tableHtml;
-            document.getElementById('tableCount').innerText = `Menampilkan ${filteredDataCache.length === 0 ? 0 : startIndex + 1}-${Math.min(endIndex, filteredDataCache.length)} dari ${filteredDataCache.length} data`;
-            document.getElementById('pageInfo').innerText = `${currentPage} / ${totalPages}`;
-            document.getElementById('prevBtn').disabled = (currentPage === 1);
-            document.getElementById('nextBtn').disabled = (currentPage === totalPages);
-        }
-
-        function prevPage() {
-            if (currentPage > 1) { currentPage--; renderMapAndTable(); }
-        }
-        function nextPage() {
-            let totalPages = Math.ceil(filteredDataCache.length / rowsPerPage) || 1;
-            if (currentPage < totalPages) { currentPage++; renderMapAndTable(); }
-        }
-
-        function updateChart() {
-            const counts = {};
-            filteredDataCache.forEach(d => {
-                let raw = getVal(d, ['Baku Mutu Storet', 'Status Mutu', 'Baku Mutu']);
-                let label = normalizeStatus(raw);
-                counts[label] = (counts[label] || 0) + 1;
-            });
-
-            let labels = Object.keys(counts);
-            let dataValues = Object.values(counts);
-            let bgColors = labels.map(lbl => getStatusStyle(lbl).fill);
-
-            const ctx = document.getElementById('storetChart').getContext('2d');
-            if (myChart) myChart.destroy();
-
-            myChart = new Chart(ctx, {
-                type: 'doughnut',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        data: dataValues,
-                        backgroundColor: bgColors,
-                        borderWidth: 1
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            position: 'bottom',
-                            labels: {
-                                color: isDarkMode ? '#f8fafc' : '#1e293b',
-                                font: { size: 10, weight: 'bold' }
-                            }
-                        }
-                    }
-                }
-            });
-
-            document.getElementById('summaryText').innerHTML = `Total data tersaring: <b>${filteredDataCache.length}</b> Hasil analisis kualitas air laut terhadap terumbu karang.`;
-        }
-    </script>
-</body>
-</html>
